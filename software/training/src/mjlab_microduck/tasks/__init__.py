@@ -72,6 +72,10 @@ from .microduck_hd1910_env_cfg import (
     MicroduckHD1910RlCfg,
     make_microduck_hd1910_velocity_env_cfg,
 )
+from .microduck_hd1910_bench_env_cfg import (
+    MicroduckHD1910BenchRlCfg,
+    make_microduck_hd1910_bench_velocity_env_cfg,
+)
 from .microduck_balance_env_cfg import (
     MicroduckBalanceRlCfg,
     make_microduck_balance_env_cfg,
@@ -92,6 +96,16 @@ for _terrain, _rough in (("Flat", False), ("Rough", True)):
         env_cfg=make_microduck_hd1910_velocity_env_cfg(rough=_rough),
         play_env_cfg=make_microduck_hd1910_velocity_env_cfg(play=True, rough=_rough),
         rl_cfg=MicroduckHD1910RlCfg,
+        runner_cls=MicroduckOnPolicyRunner,
+    )
+
+# Same task with the servo spread measured on our own bench.
+for _terrain, _rough in (("Flat", False), ("Rough", True)):
+    register_mjlab_task(
+        task_id=f"Mjlab-Velocity-{_terrain}-MicroDuck-HD1910-Bench",
+        env_cfg=make_microduck_hd1910_bench_velocity_env_cfg(rough=_rough),
+        play_env_cfg=make_microduck_hd1910_bench_velocity_env_cfg(play=True, rough=_rough),
+        rl_cfg=MicroduckHD1910BenchRlCfg,
         runner_cls=MicroduckOnPolicyRunner,
     )
 
