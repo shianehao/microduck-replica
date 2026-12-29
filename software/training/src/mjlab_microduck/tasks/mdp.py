@@ -17,7 +17,7 @@ from mjlab.tasks.velocity.mdp.velocity_command import UniformVelocityCommand, Un
 from mjlab.tasks.velocity.mdp import observations as _velocity_obs
 from mjlab.managers.command_manager import CommandTerm
 from mjlab.managers import CommandTermCfg
-from mjlab.managers.event_manager import requires_model_fields
+from mjlab.managers.event_manager import RecomputeLevel, requires_model_fields
 from mjlab.utils.lab_api.math import matrix_from_quat, wrap_to_pi, quat_apply, quat_from_angle_axis
 from rsl_rl.algorithms.ppo import PPO as _PPO
 
@@ -3239,6 +3239,75 @@ def randomize_bam_friction(
             actuator.reset_friction_scale(env_ids)
             samples = torch.rand(len(env_ids), 1, device=env.device) * (hi - lo) + lo
             actuator.set_friction_scale(env_ids, samples)
+
+
+def randomize_bam_joint_scales(
+    env: ManagerBasedRlEnv,
+    env_ids: torch.Tensor | None,
+    kp_range: tuple[float, float],
+    no_load_friction_range: tuple[float, float],
+    load_friction_range: tuple[float, float],
+    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
+):
+    """Per-episode gain and friction scales, one sample per env AND joint.
+
+    For ``FeetechJointDRBamActuator``: each joint is a different servo. The scales
+    are overwritten, never multiplied, so resets do not accumulate. The no-load
+    friction is sampled log-uniformly: its range spans a factor of 50 whose top is
+    margin, and a uniform draw would put 80 % of the servos above any measured one.
+    """
+    from mjlab_microduck.actuator.feetech_joint_dr_bam import FeetechJointDRBamActuator
+
+    if env_ids is None:
+        env_ids = torch.arange(env.num_envs, device=env.device, dtype=torch.int)
+    else:
+        env_ids = env_ids.to(env.device, dtype=torch.int)
+
+    asset: Entity = env.scene[asset_cfg.name]
+    for actuator in asset.actuators:
+        if not isinstance(actuator, FeetechJointDRBamActuator):
+            continue
+        shape = (len(env_ids), actuator.kp_scale.shape[1])
+
+        def uniform(lo: float, hi: float) -> torch.Tensor:
+            return torch.rand(shape, device=env.device) * (hi - lo) + lo
+
+        actuator.set_joint_scales(
+            env_ids,
+            kp=uniform(*kp_range),
+            no_load_friction=uniform(*map(math.log, no_load_friction_range)).exp(),
+            load_friction=uniform(*load_friction_range),
+        )
+
+
+@requires_model_fields(
+    "body_mass", "body_inertia", recompute=RecomputeLevel.set_const
+)
+def randomize_total_mass(
+    env: ManagerBasedRlEnv,
+    env_ids: torch.Tensor | None,
+    scale_range: tuple[float, float],
+    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
+):
+    """Scale the whole robot's mass and inertia by one factor per env.
+
+    ``dr.pseudo_inertia`` draws every body independently, which averages out over
+    the robot; an unknown total mass needs a shared factor. CoMs are unchanged.
+    Scales the compile-time defaults, so it does not accumulate.
+    """
+    if env_ids is None:
+        env_ids = torch.arange(env.num_envs, device=env.device, dtype=torch.int)
+    else:
+        env_ids = env_ids.to(env.device, dtype=torch.int)
+
+    asset: Entity = env.scene[asset_cfg.name]
+    body_ids = asset.indexing.body_ids[asset_cfg.body_ids]
+    lo, hi = scale_range
+    scale = torch.rand(len(env_ids), 1, device=env.device) * (hi - lo) + lo
+    mass = env.sim.get_default_field("body_mass")[body_ids]
+    inertia = env.sim.get_default_field("body_inertia")[body_ids]
+    env.sim.model.body_mass[env_ids[:, None], body_ids] = mass * scale
+    env.sim.model.body_inertia[env_ids[:, None], body_ids] = inertia * scale[..., None]
 
 
 def randomize_mass_and_inertia(

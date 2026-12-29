@@ -34,6 +34,7 @@ uv run --frozen train Mjlab-Velocity-Flat-MicroDuck-HD1910 \
 |---|---|
 | `Mjlab-Velocity-Flat-MicroDuck-HD1910` | HD1910 平地速度任务 |
 | `Mjlab-Velocity-Rough-MicroDuck-HD1910` | HD1910 地形速度任务 |
+| `Mjlab-Velocity-{Flat,Rough}-MicroDuck-HD1910-Bench` | 按台架实测随机化的速度任务，见 [说明](docs/hd1910-bench.md) |
 
 当前是仿真接入基线，尚无本机实测通过的走路策略。质量惯量仍沿用原版 Microduck
 仿真值；后续需要结合飞特实机校正，并核对零位、方向、限位、供电、IMU 和通信时序。
