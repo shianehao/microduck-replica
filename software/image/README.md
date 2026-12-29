@@ -1,12 +1,14 @@
 # Microduck 复刻镜像：构建脚本
 
+> **当前入口（2026-12-07 核对）：**下载请[按主板选择镜像](../../README.md#按主板下载镜像)，正式软件及在线更新见[首页软件区](../../README.md#-软件--复刻镜像与-microduck-studio)。飞特 + ZERO 3W 的整机与首次上手流程已有[实机记录](../../docs/历史更新.md#最近更新)。下方 2026-10-20 / 21 / 25 / 27 等记录保留各版本当时的验证边界。
+
 > **20261104 测试版：**本轮整合站姿IMU重标、ID200真实方向核验、热点恢复，以及31-r1软件功能；出厂仍未标定、默认兼容旧小板输出。完整四元数需要显式配套设置，不自动烧小板。新镜像烧卡/换网/运动验收边界及旧卡软件升级范围见[本轮更新说明](../../docs/更新说明-20261104.md)。下方既有发行记录保留为历史。
 
 > 用户看这份：[烧录和第一次使用](烧录和第一次使用.md)。下面是做镜像的人看的。
 
 > 热点不出现时，先确认主板是 **Zero 3W 还是无板载 Wi-Fi 的 3E**。热点不依赖舵机 ID；本镜像尚未验证 3E 适配。见[热点与主板型号排查](../../docs/热点与主板型号排查.md)。
 
-> **2026-10-27发行：**[20261027 Latest镜像](https://github.com/fanhao375/microduck-replica/releases/tag/microduck-replica-image-20261027)与[2026.10.27软件包](https://github.com/fanhao375/microduck-replica/releases/tag/microduck-software-v2026.10.27)已公开，预装网页签名更新/回退、匹配helper及本地R3坐站语音，包含中文ASR模型和ARM64依赖。运行来源e382f074，签名包与镜像使用同一个安装器。服务器端全部附件大小/hash与公开下载入口已核验，鸭子暂时关闭，未烧卡/上机，本版实物验收待完成；[产物hash与验证边界](../../docs/superpowers/verification/2026-10-27-web-updates.md)、[软件更新与语音用法](../../docs/软件更新与语音使用说明-20261027.md)。下列10-25笔记保留为历史状态。
+> **2026-10-27发行：**[20261027 历史镜像](https://github.com/fanhao375/microduck-replica/releases/tag/microduck-replica-image-20261027)与[2026.10.27软件包](https://github.com/fanhao375/microduck-replica/releases/tag/microduck-software-v2026.10.27)已公开，预装网页签名更新/回退、匹配helper及本地R3坐站语音，包含中文ASR模型和ARM64依赖。运行来源e382f074，签名包与镜像使用同一个安装器。服务器端全部附件大小/hash与公开下载入口已核验，鸭子暂时关闭，未烧卡/上机，本版实物验收待完成；[产物hash与验证边界](../../docs/superpowers/verification/2026-10-27-web-updates.md)、[软件更新与语音用法](../../docs/软件更新与语音使用说明-20261027.md)。下列10-25笔记保留为历史状态。
 
 > 2026-10-25：[软件功能与升级总账](../../docs/软件功能与升级总账.md)记录了源码、现机与镜像的差异，以及共用组件包的后续升级方向。今天的独立语音服务和选定频段保持尚未接入通用镜像构建；在线升级仍待实现。
 
@@ -102,13 +104,15 @@ scp radxa@<鸭子 IP>:/tmp/microduck-payload.tgz .
 WSL 的 Ubuntu 22.04 或任意 Linux，要 root（loop 设备）：
 
 ```sh
-sudo apt install fdisk e2fsprogs xz-utils openssl python3.11
+sudo apt install fdisk e2fsprogs xz-utils openssl python3.11 build-essential gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu kmod util-linux curl ca-certificates
 ```
 
 脚本要 Python 3.11 以上（用 `tomllib`）。Ubuntu 22.04 自带的 `python3` 是 3.10，
 装了 python3.11 以后让 `python3` 指向它，比如建一个只放这一个链接的目录、加到 `PATH` 最前面。
 
 ## 构建
+
+Radxa ZERO 3W 底图会自动构建并安装 [AIC8800D80 SDIO 驱动和固件](radxa-zero3w/README.md)。离线构建请提前准备两个经校验的 Radxa 包。
 
 20261027的完整功能镜像还需四项成套输入，缺少任一项会在修改rootfs前拒绝。先从冻结Git提交生成签名包，使用`voice_resources.py`准备并校验官方中文模型及ARM64/cp313 wheel资源；不得把开发机Python依赖或个人语音/Key混入。发行私钥只供构建机签名，不作为镜像输入。
 
